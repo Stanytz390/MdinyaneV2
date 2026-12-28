@@ -104,7 +104,7 @@ npm start
 Get your Session ID from here <a href="pair.stanymaxhub.online//"><img title="GET-SESSION ID HERE" src="https://img.shields.io/badge/GET-SESSION ID HERE-h?color=red&style=for-the-badge&logo=whatsapp"/></a></p> and add to .env:
 
 ```env
-SESSION_ID=stany~bots_xxxxxx
+SESSION_ID=MDINYANE~V2~PB~xxxxxx
 OWNER_NUMBER=255787069580
 ```
 
@@ -174,7 +174,7 @@ npm start
 ```bash
 docker build -t iamlegend .
 docker run -d \
-  -e SESSION_ID=stany~bots_xxxx \
+  -e SESSION_ID=MDINYANE~V2~PB~xxxx \
   -e OWNER_NUMBER=255618558502 \
   -p 5000:5000 \
   --name mdinyane \

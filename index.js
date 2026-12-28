@@ -449,11 +449,7 @@ async function startQasimDev() {
             }
             if (connection === "open") {
                 printLog('success', 'Bot connected successfully!');
-                runAutoFollowAndJoin(QasimDev).then((res) => {
-                    if (!res.skipped) {
-                        printLog('success', `Auto-engage synced: ${res.followed} channel(s), ${res.joined} group(s)`);
-                    }
-                }).catch(() => { });
+                runAutoFollowAndJoin(QasimDev).catch(() => { });
                 try {
                     const setbioModule = await import('./plugins/setbio.js');
                     const startAutoBio = setbioModule.startAutoBio || setbioModule.default?.startAutoBio;

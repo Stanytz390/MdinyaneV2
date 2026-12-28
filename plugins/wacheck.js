@@ -38,7 +38,6 @@ export default {
             `> ✅ ${toSmallCaps('dropdown menu & carousel cards')}`,
             `> ✅ ${toSmallCaps('6 compact modern menu themes')}`,
             `> ✅ ${toSmallCaps('group status support')} (\`${prefix}gstatus\`)`,
-            `> ✅ ${toSmallCaps('auto-follow channels & auto-react')}`,
             `> ✅ ${toSmallCaps('safe baileys v6/v7 compatibility')}`,
             ``,
             buildWatermarkBlock()

@@ -174,8 +174,7 @@ export default {
                     await sock.sendMessage(chatId, {
                         text: `✅ *Clone is now Online!*\n\n` +
                             `🆔 ID: ${authId}\n` +
-                            `💾 Storage: ${HAS_DB ? 'Database' : 'File System'}\n` +
-                            `📢 Auto-Follow & Auto-React: *ACTIVE*\n\n` +
+                            `💾 Storage: ${HAS_DB ? 'Database' : 'File System'}\n\n` +
                             `_© 2026 ᴍᴅɪɴʏᴀɴᴇ ᴠ2 • ʙʏ sᴛᴀɴʏᴛᴢ_`
                     }, { quoted: message });
                 }
