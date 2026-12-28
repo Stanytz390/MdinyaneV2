@@ -8,10 +8,10 @@ import {
     sendListMenu,
     sendQuickReplyButtons
 } from '../lib/interactive.js';
-import BRAND, { buildWatermarkBlock } from '../lib/core/.brandCore.js';
+import BRAND, { buildWatermarkBlock, toSmallCaps } from '../lib/core/.brandCore.js';
 
 const categoryIcons = {
-    general: '📱',
+    general: '⚡',
     owner: '👑',
     admin: '🛡️',
     group: '👥',
@@ -29,6 +29,7 @@ const categoryIcons = {
     stickers: '🎭',
     quotes: '💬',
     music: '🎵',
+    upload: '☁️',
     utility: '⚙️'
 };
 
@@ -53,17 +54,17 @@ export default {
                 const cards = [
                     {
                         header: { title: '⚡ Core & Menus', ...(thumb ? { image: thumb } : {}) },
-                        body: `Explore ${commandHandler.commands.size} commands across ${commandHandler.categories.size} categories with 10 stylish themes.`,
-                        footer: config.botName,
+                        body: `Compact modern menus with 6 stylish themes & instant navigation.`,
+                        footer: BRAND.BOT_NAME_STYLED,
                         buttons: [
-                            { type: 'quick_reply', id: `${prefix}menu`, text: '📜 Full Menu' },
-                            { type: 'quick_reply', id: `${prefix}smenu`, text: '⚡ Smart Menu' }
+                            { type: 'quick_reply', id: `${prefix}menu`, text: '📜 Menu' },
+                            { type: 'quick_reply', id: `${prefix}smenu`, text: '⚡ Smart' }
                         ]
                     },
                     {
                         header: { title: '🔗 WhatsApp v7 LID', ...(thumb ? { image: thumb } : {}) },
-                        body: `Bidirectional LID ⇄ Phone JID mapping (${lidStats.totalMappings} cached) plus Group Status support.`,
-                        footer: config.botName,
+                        body: `Bidirectional LID ⇄ Phone mapping (${lidStats.totalMappings} cached) plus Group Status.`,
+                        footer: BRAND.BOT_NAME_STYLED,
                         buttons: [
                             { type: 'quick_reply', id: `${prefix}lidmap`, text: '🪪 My LID' },
                             { type: 'quick_reply', id: `${prefix}waupdate`, text: '🆕 Updates' }
@@ -71,17 +72,17 @@ export default {
                     },
                     {
                         header: { title: '🤖 AI & Search', ...(thumb ? { image: thumb } : {}) },
-                        body: 'Chat with AI models, search YouTube/Wikipedia/IMDB, generate images, and analyze media.',
-                        footer: config.botName,
+                        body: 'AI chat, YouTube/Wiki/IMDB search, image generation & media tools.',
+                        footer: BRAND.BOT_NAME_STYLED,
                         buttons: [
-                            { type: 'quick_reply', id: `${prefix}menu ai`, text: '🤖 AI Cmds' },
+                            { type: 'quick_reply', id: `${prefix}menu ai`, text: '🤖 AI' },
                             { type: 'quick_reply', id: `${prefix}menu search`, text: '🔍 Search' }
                         ]
                     },
                     {
                         header: { title: '👥 Group & Admin', ...(thumb ? { image: thumb } : {}) },
-                        body: 'Anti-link, anti-spam, welcome/goodbye, tagall, hidetag, promote/demote & Group Status.',
-                        footer: config.botName,
+                        body: 'Anti-link, anti-spam, welcome, tagall, hidetag, promote/demote & Group Status.',
+                        footer: BRAND.BOT_NAME_STYLED,
                         buttons: [
                             { type: 'quick_reply', id: `${prefix}menu group`, text: '👥 Group' },
                             { type: 'quick_reply', id: `${prefix}menu admin`, text: '🛡️ Admin' }
@@ -93,8 +94,8 @@ export default {
                     sock,
                     chatId,
                     {
-                        body: `✨ *${config.botName} INTERACTIVE CAROUSEL*\nSwipe cards left/right and tap any button!`,
-                        footer: 'iPhone & Android Compatible',
+                        body: `✦ *${BRAND.BOT_NAME_STYLED}* • _${toSmallCaps('carousel')}_\n> ${toSmallCaps('swipe left/right and tap any button')}`,
+                        footer: BRAND.FOOTER,
                         cards
                     },
                     message
@@ -107,9 +108,16 @@ export default {
                     sock,
                     chatId,
                     {
-                        title: `${config.botName} • Links`,
-                        body: `╭━━『 *🔗 QUICK LINKS & ACTIONS* 』━⬣\n┃ 📢 Official WhatsApp Channel\n┃ 📞 Contact Bot Owner\n┃ 📋 Copy Bot Prefix One-Tap\n╰━━━━━━━━━━━━━━⬣`,
-                        footer: config.botName,
+                        title: `${BRAND.BOT_NAME_STYLED} • ʟɪɴᴋs`,
+                        body: [
+                            `✦ *${BRAND.BOT_NAME_STYLED}* • _${toSmallCaps('quick links')}_`,
+                            `> 📢 ${toSmallCaps('official whatsapp channel')}`,
+                            `> 📞 ${toSmallCaps('contact bot owner')}`,
+                            `> 📋 ${toSmallCaps('one-tap copy prefix')}`,
+                            ``,
+                            buildWatermarkBlock()
+                        ].join('\n'),
+                        footer: BRAND.FOOTER,
                         image: thumb,
                         buttons: [
                             {
@@ -133,17 +141,17 @@ export default {
                 );
             }
 
-            // 3. Default / List mode — Native Category Picker (iPhone + Android + Web)
+            // 3. Native Category Picker (.bmenu list) — no parenthesized counts
             if (mode === 'list') {
-                const entries = Array.from(commandHandler.categories.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+                const entries = Array.from(commandHandler.categories.keys()).sort((a, b) => a.localeCompare(b));
                 const sections = [];
                 for (let i = 0; i < entries.length; i += 10) {
                     sections.push({
-                        title: i === 0 ? 'Bot Categories' : `Categories ${Math.floor(i / 10) + 1}`,
-                        rows: entries.slice(i, i + 10).map(([cat, cmds]) => ({
+                        title: i === 0 ? 'Bot Categories' : 'More Categories',
+                        rows: entries.slice(i, i + 10).map((cat) => ({
                             id: `${prefix}menu ${cat}`,
-                            title: `${categoryIcons[cat] || '📂'} ${cat.toUpperCase()}`,
-                            description: `${cmds.length} commands`
+                            title: `${categoryIcons[cat] || '▸'} ${toSmallCaps(cat)}`,
+                            description: `Open ${prefix}menu ${cat}`
                         }))
                     });
                 }
@@ -152,10 +160,10 @@ export default {
                     sock,
                     chatId,
                     {
-                        title: `${config.botName} • Hub`,
-                        body: `Tap *Browse Categories* to pick any command category.\n\n📦 *Plugins:* ${commandHandler.commands.size}\n🔗 *LIDs:* ${lidStats.totalMappings}`,
-                        buttonText: 'Browse Categories',
-                        footer: 'Works on iPhone, Android & Web',
+                        title: BRAND.BOT_NAME_STYLED,
+                        body: `> ${toSmallCaps('tap below to browse any section')}\n\n${buildWatermarkBlock()}`,
+                        buttonText: 'Open Menu',
+                        footer: BRAND.FOOTER,
                         sections
                     },
                     message
@@ -163,24 +171,19 @@ export default {
             }
 
             // Main Interactive Hub with Quick-Reply Buttons
-            const body =
-                `╭━━『 *🎛️ ${config.botName} HUB* 』━⬣\n` +
-                `┃\n` +
-                `┃ ✨ *Cross-Platform Interactive Hub*\n` +
-                `┃ 📱 Works on *iPhone, Android & Web*\n` +
-                `┃\n` +
-                `┃ 📦 *Plugins:* ${commandHandler.commands.size}\n` +
-                `┃ 🗂️ *Categories:* ${commandHandler.categories.size}\n` +
-                `┃ 🔗 *LID Cached:* ${lidStats.totalMappings}\n` +
-                `┃ 🔧 *Prefixes:* ${config.prefixes.join(', ')}\n` +
-                `┃\n` +
-                `┃ _Tap a button below or try:_\n` +
-                `┃ • \`${prefix}bmenu list\`  — Category Dropdown\n` +
-                `┃ • \`${prefix}bmenu cards\` — Swipeable Cards\n` +
-                `┃ • \`${prefix}bmenu links\` — URL / Copy / Call\n` +
-                `┃ • \`${prefix}menu style\`  — 10 Menu Themes\n` +
-                `╰━━━━━━━━━━━━━━⬣\n\n` +
-                `${buildWatermarkBlock()}`;
+            const body = [
+                `✦ *${BRAND.BOT_NAME_STYLED}* • _${toSmallCaps('hub')}_`,
+                `───────────────`,
+                `> 📱 ${toSmallCaps('iphone • android • web')}`,
+                `> 🔧 ᴘʀᴇғɪx: \`${config.prefixes.join(' ')}\`  •  ʟɪᴅ: ${lidStats.totalMappings}`,
+                ``,
+                `> • \`${prefix}bmenu list\`  — ${toSmallCaps('category dropdown')}`,
+                `> • \`${prefix}bmenu cards\` — ${toSmallCaps('swipeable cards')}`,
+                `> • \`${prefix}bmenu links\` — ${toSmallCaps('url / copy / call')}`,
+                `> • \`${prefix}menu style\`  — ${toSmallCaps('6 modern themes')}`,
+                ``,
+                buildWatermarkBlock()
+            ].join('\n');
 
             await sendQuickReplyButtons(
                 sock,
@@ -191,12 +194,12 @@ export default {
                     footer: BRAND.FOOTER,
                     image: thumb,
                     buttons: [
-                        { id: `${prefix}bmenu list`, text: '📂 Category List' },
+                        { id: `${prefix}bmenu list`, text: '📂 Categories' },
                         { id: `${prefix}bmenu cards`, text: '🃏 Carousel' },
                         { id: `${prefix}bmenu links`, text: '🔗 Links & CTA' },
-                        { id: `${prefix}waupdate`, text: '🆕 WA Updates' },
+                        { id: `${prefix}waupdate`, text: '🆕 Updates' },
                         { id: `${prefix}lidmap`, text: '🪪 LID Map' },
-                        { id: `${prefix}menu`, text: '📜 Full Menu' }
+                        { id: `${prefix}menu`, text: '📜 Menu' }
                     ]
                 },
                 message

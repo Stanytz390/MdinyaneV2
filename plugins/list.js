@@ -7,23 +7,18 @@ import config from '../config.js';
  *  ▶️  YouTube  : https://youtube.com/@Stanytz_tricks                       *
  *  💬  WhatsApp : https://whatsapp.com/channel/0029Vb7fzu4EwEjmsD4Tzs1p     *
  *                                                                           *
- *    © 2026 GlobalTechInfo. All rights reserved.                            *
- *                                                                           *
- *    Description: This file is part of the ᴍᴅɪɴʏᴀɴᴇ ᴠ2😩 Project.           *
- *                 Unauthorized copying or distribution is prohibited.       *
+ *    © 2026 MDINYANE V2. All rights reserved.                               *
  *                                                                           *
  *****************************************************************************/
 import commandHandler from '../lib/commandHandler.js';
 import store from '../lib/lightweight_store.js';
-import { getMappingStats } from '../lib/lidMapping.js';
 import { sendListMenu, sendQuickReplyButtons } from '../lib/interactive.js';
 import BRAND, { buildWatermarkBlock, toSmallCaps } from '../lib/core/.brandCore.js';
 import path from 'path';
 import fs from 'fs';
-import os from 'os';
 
 const categoryEmojis = {
-    general: '📱',
+    general: '⚡',
     owner: '👑',
     admin: '🛡️',
     group: '👥',
@@ -42,24 +37,55 @@ const categoryEmojis = {
     quotes: '💬',
     music: '🎵',
     utility: '⚙️',
-    misc: '📂',
+    upload: '☁️',
+    misc: '✨',
     moderation: '⚖️',
-    settings: '⚡',
+    settings: '🔧',
     converter: '🔄',
-    economy: '💰'
+    economy: '💎'
 };
 
+const MENU_SESSION_TTL_MS = 30 * 60 * 1000;
+const MAX_MENU_SESSIONS = 500;
+const menuSessions = new Map();
+
+function pruneMenuSessions() {
+    const now = Date.now();
+    for (const [key, session] of menuSessions.entries()) {
+        if (now - session.createdAt > MENU_SESSION_TTL_MS) {
+            menuSessions.delete(key);
+        }
+    }
+    while (menuSessions.size > MAX_MENU_SESSIONS) {
+        const oldestKey = menuSessions.keys().next().value;
+        if (!oldestKey) break;
+        menuSessions.delete(oldestKey);
+    }
+}
+
+/**
+ * Remember a sent menu message so replying with a number (e.g. 1, 2, 0) opens that item.
+ */
+export function registerMenuSession(chatId, sentMsg, payload) {
+    const msgId = sentMsg?.key?.id;
+    if (!chatId || !msgId || !payload) return;
+    pruneMenuSessions();
+    menuSessions.set(`${chatId}:${msgId}`, {
+        ...payload,
+        createdAt: Date.now()
+    });
+}
+
 function getCatEmoji(cat) {
-    return categoryEmojis[String(cat).toLowerCase()] || '📂';
+    return categoryEmojis[String(cat).toLowerCase()] || '▸';
 }
 
 function formatTime() {
-    const now = new Date();
-    return now.toLocaleTimeString('en-US', {
+    return new Date().toLocaleTimeString('en-US', {
         hour: '2-digit',
         minute: '2-digit',
         hour12: false,
-        timeZone: config.timeZone || 'UTC'
+        timeZone: config.timeZone || 'Africa/Nairobi'
     });
 }
 
@@ -77,220 +103,114 @@ function formatUptime() {
     return parts.join(' ');
 }
 
-function formatMemory() {
-    const used = (process.memoryUsage().rss / 1024 / 1024).toFixed(0);
-    const total = (os.totalmem() / 1024 / 1024).toFixed(0);
-    return `${used}MB / ${total}MB`;
+function getSortedCategories() {
+    return Array.from(commandHandler.categories.keys()).sort((a, b) => a.localeCompare(b));
+}
+
+function formatVerticalNumberedCats(cats, linePrefix = '>') {
+    const rows = cats.map((c, i) => `${linePrefix} *${i + 1}.* ${getCatEmoji(c)} ${toSmallCaps(c)}`);
+    rows.push(`${linePrefix} *0.* 📋 ${toSmallCaps('all commands')}`);
+    return rows.join('\n');
 }
 
 function loadThumbBuffer() {
     const imagePath = path.join(process.cwd(), 'assets/thumb.png');
     try {
-        if (fs.existsSync(imagePath)) {
-            return fs.readFileSync(imagePath);
-        }
+        if (fs.existsSync(imagePath)) return fs.readFileSync(imagePath);
     } catch {
-        // Ignore thumbnail read errors
+        // Ignore
     }
     return null;
 }
 
+/**
+ * 6 Modern, Vertical, Reply-by-Number Themes (NO parentheses counts)
+ */
 const menuStyles = [
     {
-        name: 'Royal Hexagon',
-        render({ info, categories, prefix }) {
-            let t = `╭━━『 *${info.bot}* 』━⬣\n`;
-            t += `┃ ✨ *Bot:* ${info.bot}\n`;
-            t += `┃ 👤 *User:* ${info.user}\n`;
-            t += `┃ 🔧 *Prefix:* ${info.prefix}\n`;
-            t += `┃ 📦 *Plugins:* ${info.total}\n`;
-            t += `┃ 💎 *Version:* ${info.version}\n`;
-            t += `┃ 🌐 *Mode:* ${info.mode}\n`;
-            t += `┃ ⏱️ *Uptime:* ${info.uptime}\n`;
-            t += `┃ 🗂️ *LID Cache:* ${info.lids}\n`;
-            t += `┃ ⏰ *Time:* ${info.time}\n`;
-            for (const [cat, cmds] of categories) {
-                t += `┃━━━ ${getCatEmoji(cat)} *${cat.toUpperCase()}* ━✦\n`;
-                for (const c of cmds) t += `┃ ➤ ${prefix}${c}\n`;
-            }
-            t += `╰━━━━━━━━━━━━━⬣`;
-            return t;
+        name: 'Modern Quote',
+        render({ info, cats }) {
+            return [
+                `*${info.bot}*  •  _${info.version}_`,
+                `> ${toSmallCaps('hello')} *${info.user}*`,
+                `> ${toSmallCaps('mode')}: ${toSmallCaps(info.mode)}  •  ${toSmallCaps('prefix')}: \`${info.prefix}\``,
+                `> ${toSmallCaps('uptime')}: ${info.uptime}  •  ${toSmallCaps('time')}: ${info.time}`,
+                ``,
+                `*${toSmallCaps('reply with a number')}*`,
+                formatVerticalNumberedCats(cats, '>')
+            ].join('\n');
         }
     },
     {
-        name: 'Starlight Orbit',
-        render({ info, categories, prefix }) {
-            let t = `◈╭─❍「 *${info.bot}* 」❍\n`;
-            t += `◈├• 🌟 *Bot:* ${info.bot}\n`;
-            t += `◈├• 👤 *User:* ${info.user}\n`;
-            t += `◈├• ⚙️ *Prefix:* ${info.prefix}\n`;
-            t += `◈├• 📦 *Plugins:* ${info.total}\n`;
-            t += `◈├• 💎 *Version:* ${info.version}\n`;
-            t += `◈├• 🌐 *Mode:* ${info.mode}\n`;
-            t += `◈├• ⏱️ *Uptime:* ${info.uptime}\n`;
-            t += `◈├• ⏰ *Time:* ${info.time}\n`;
-            for (const [cat, cmds] of categories) {
-                t += `◈├─❍「 ${getCatEmoji(cat)} *${cat.toUpperCase()}* 」❍\n`;
-                for (const c of cmds) t += `◈├• ${prefix}${c}\n`;
-            }
-            t += `◈╰──★─☆──♪♪─❍`;
-            return t;
+        name: 'Sleek Obsidian',
+        render({ info, cats }) {
+            return [
+                `✦ *${info.bot}*`,
+                `───────────────`,
+                `▸ *${toSmallCaps('user')}:* ${info.user}`,
+                `▸ *${toSmallCaps('mode')}:* ${toSmallCaps(info.mode)}  •  *${toSmallCaps('prefix')}:* \`${info.prefix}\``,
+                `▸ *${toSmallCaps('uptime')}:* ${info.uptime}  •  *${toSmallCaps('time')}:* ${info.time}`,
+                `───────────────`,
+                `*${toSmallCaps('reply number to open')}*`,
+                formatVerticalNumberedCats(cats, '│')
+            ].join('\n');
         }
     },
     {
-        name: 'Titanium Frame',
-        render({ info, categories, prefix }) {
-            let t = `┏━━━━ *${info.bot}* ━━━┓\n`;
-            t += `┃• *Bot :* ${info.bot}\n`;
-            t += `┃• *User :* ${info.user}\n`;
-            t += `┃• *Prefixes :* ${info.prefix}\n`;
-            t += `┃• *Plugins :* ${info.total}\n`;
-            t += `┃• *Version :* ${info.version}\n`;
-            t += `┃• *Mode :* ${info.mode}\n`;
-            t += `┃• *Uptime :* ${info.uptime}\n`;
-            t += `┃• *Time :* ${info.time}\n`;
-            for (const [cat, cmds] of categories) {
-                t += `┃━━━━ ${getCatEmoji(cat)} *${cat.toUpperCase()}* ━━◆\n`;
-                for (const c of cmds) t += `┃ ▸ ${prefix}${c}\n`;
-            }
-            t += `┗━━━━━━━━━━━━━━━┛`;
-            return t;
+        name: 'Luxury Noir',
+        render({ info, cats }) {
+            return [
+                `╭┈ *${info.bot}* ┈╮`,
+                `┆ ${info.user}  •  ${info.time}`,
+                `┆ ${toSmallCaps(info.mode)}  •  \`${info.prefix}\`  •  ${info.uptime}`,
+                `╰┈┈┈┈┈┈┈┈┈┈┈┈┈╯`,
+                ``,
+                `  *${toSmallCaps('reply with a number')}*`,
+                formatVerticalNumberedCats(cats, '  •')
+            ].join('\n');
         }
     },
     {
-        name: 'Crystal Double',
-        render({ info, categories, prefix }) {
-            let t = `✦═══ *${info.bot}* ═══✦\n`;
-            t += `║➩ *Bot:* ${info.bot}\n`;
-            t += `║➩ *User:* ${info.user}\n`;
-            t += `║➩ *Prefixes:* ${info.prefix}\n`;
-            t += `║➩ *Plugins:* ${info.total}\n`;
-            t += `║➩ *Version:* ${info.version}\n`;
-            t += `║➩ *Mode:* ${info.mode}\n`;
-            t += `║➩ *Uptime:* ${info.uptime}\n`;
-            t += `║➩ *Time:* ${info.time}\n`;
-            for (const [cat, cmds] of categories) {
-                t += `║══ ${getCatEmoji(cat)} *${cat.toUpperCase()}* ══✧\n`;
-                for (const c of cmds) t += `║ ✦ ${prefix}${c}\n`;
-            }
-            t += `✦══════════════✦`;
-            return t;
+        name: 'Glass Minimal',
+        render({ info, cats }) {
+            return [
+                `*${info.bot}* — _${toSmallCaps('v')}${info.version}_`,
+                `_${info.user} • ${toSmallCaps(info.mode)} • ${info.uptime} • \`${info.prefix}\`_`,
+                ``,
+                `*${toSmallCaps('reply number')}*`,
+                formatVerticalNumberedCats(cats, '')
+            ].join('\n');
         }
     },
     {
-        name: 'Bloom Floral',
-        render({ info, categories, prefix }) {
-            let t = `❀━━━ *${info.bot}* ━━━❀\n`;
-            t += `┃☞ *Bot:* ${info.bot}\n`;
-            t += `┃☞ *User:* ${info.user}\n`;
-            t += `┃☞ *Prefixes:* ${info.prefix}\n`;
-            t += `┃☞ *Plugins:* ${info.total}\n`;
-            t += `┃☞ *Version:* ${info.version}\n`;
-            t += `┃☞ *Uptime:* ${info.uptime}\n`;
-            t += `┃☞ *Time:* ${info.time}\n`;
-            for (const [cat, cmds] of categories) {
-                t += `┃━━━〔 ${getCatEmoji(cat)} *${cat.toUpperCase()}* 〕━❀\n`;
-                for (const c of cmds) t += `┃☞ ${prefix}${c}\n`;
-            }
-            t += `❀━━━━━━━━━━━━━━❀`;
-            return t;
+        name: 'Neon Wave',
+        render({ info, cats }) {
+            return [
+                `━═━ *${info.bot}* ━═━`,
+                `⚡ ${info.user}  |  ${toSmallCaps(info.mode)}  |  ${info.time}`,
+                `🔧 \`${info.prefix}\`  |  ⏱️ ${info.uptime}  |  v${info.version}`,
+                `━═━━━━━━━━━━━━═━`,
+                ``,
+                formatVerticalNumberedCats(cats, '◈'),
+                ``,
+                `> _${toSmallCaps('reply with number to open')}_`
+            ].join('\n');
         }
     },
     {
-        name: 'Diamond Pulse',
-        render({ info, categories, prefix }) {
-            let t = `◆━━━ *${info.bot}* ━━━◆\n`;
-            t += `┃ ¤ *Bot:* ${info.bot}\n`;
-            t += `┃ ¤ *User:* ${info.user}\n`;
-            t += `┃ ¤ *Prefixes:* ${info.prefix}\n`;
-            t += `┃ ¤ *Plugins:* ${info.total}\n`;
-            t += `┃ ¤ *Version:* ${info.version}\n`;
-            t += `┃ ¤ *Mode:* ${info.mode}\n`;
-            t += `┃ ¤ *Time:* ${info.time}\n`;
-            for (const [cat, cmds] of categories) {
-                t += `┃━━ ${getCatEmoji(cat)} *${cat.toUpperCase()}* ━━◆◆\n`;
-                for (const c of cmds) t += `┃ ¤ ${prefix}${c}\n`;
-            }
-            t += `◆━━━━━━━━━━━━━━━━◆`;
-            return t;
-        }
-    },
-    {
-        name: 'Minimal Node',
-        render({ info, categories, prefix }) {
-            let t = `╭───⬣ *${info.bot}* ──⬣\n`;
-            t += ` | ● *Bot:* ${info.bot}\n`;
-            t += ` | ● *User:* ${info.user}\n`;
-            t += ` | ● *Prefixes:* ${info.prefix}\n`;
-            t += ` | ● *Plugins:* ${info.total}\n`;
-            t += ` | ● *Version:* ${info.version}\n`;
-            t += ` | ● *Time:* ${info.time}\n`;
-            for (const [cat, cmds] of categories) {
-                t += ` |───⬣ ${getCatEmoji(cat)} *${cat.toUpperCase()}* ──⬣\n`;
-                for (const c of cmds) t += ` | ● ${prefix}${c}\n`;
-            }
-            t += `╰──────────⬣`;
-            return t;
-        }
-    },
-    {
-        name: 'Cyber Matrix',
-        render({ info, categories, prefix }) {
-            let t = `╔════════════════════╗\n`;
-            t += `║  ⚡ *${info.bot}* ⚡\n`;
-            t += `╠════════════════════╣\n`;
-            t += `║ ▸ *USER   :* ${info.user}\n`;
-            t += `║ ▸ *MODE   :* ${info.mode.toUpperCase()}\n`;
-            t += `║ ▸ *PREFIX :* ${info.prefix}\n`;
-            t += `║ ▸ *CMDS   :* ${info.total}\n`;
-            t += `║ ▸ *UPTIME :* ${info.uptime}\n`;
-            t += `║ ▸ *RAM    :* ${info.ram}\n`;
-            t += `║ ▸ *LID DB :* ${info.lids} mapped\n`;
-            t += `╚════════════════════╝\n`;
-            for (const [cat, cmds] of categories) {
-                t += `\n┌─『 ${getCatEmoji(cat)} *${cat.toUpperCase()}* (${cmds.length}) 』\n`;
-                cmds.forEach((c, i) => {
-                    t += `${i === cmds.length - 1 ? '└' : '├'}─ ${prefix}${c}\n`;
-                });
-            }
-            t += `\n_💡 Tip: Tap buttons below or try ${prefix}bmenu_`;
-            return t;
-        }
-    },
-    {
-        name: 'Crystal Glass',
-        render({ info, categories, prefix }) {
-            let t = `╭┈─〔 *${info.bot}* 〕─┈╮\n`;
-            t += `┆ ✦ *Hi:* ${info.user}\n`;
-            t += `┆ ✦ *Ver:* v${info.version} • ${info.mode}\n`;
-            t += `┆ ✦ *Cmds:* ${info.total} • *Prefix:* ${info.prefix}\n`;
-            t += `┆ ✦ *Time:* ${info.time} • *Up:* ${info.uptime}\n`;
-            t += `┆ ✦ *RAM:* ${info.ram} • *LIDs:* ${info.lids}\n`;
-            t += `╰┈─────────────────┈╯\n`;
-            for (const [cat, cmds] of categories) {
-                t += `\n*${getCatEmoji(cat)} ${cat.toUpperCase()}*\n`;
-                t += `> ${cmds.map(c => `${prefix}${c}`).join('  •  ')}\n`;
-            }
-            return t;
-        }
-    },
-    {
-        name: 'Royal Luxe',
-        render({ info, categories, prefix }) {
-            let t = `┏━♕━ *${info.bot}* ━♕━┓\n`;
-            t += `┃ 👑 *Owner:* ${info.owner}\n`;
-            t += `┃ 👤 *User:* ${info.user}\n`;
-            t += `┃ 🧩 *Plugins:* ${info.total} active\n`;
-            t += `┃ 🔗 *LID Map:* ${info.lids} synced\n`;
-            t += `┃ ⚙️ *Mode:* ${info.mode} | *Prefix:* ${info.prefix}\n`;
-            t += `┃ 🕒 *Time:* ${info.time} | *Up:* ${info.uptime}\n`;
-            t += `┗━━━━━━━━━━━━━━━━━━━┛\n`;
-            for (const [cat, cmds] of categories) {
-                t += `\n╭── ${getCatEmoji(cat)} *${cat.toUpperCase()}*\n`;
-                t += `│ ${cmds.map(c => `\`${prefix}${c}\``).join(' ')}\n`;
-                t += `╰──────────────\n`;
-            }
-            return t;
+        name: 'Editorial Pro',
+        render({ info, cats }) {
+            return [
+                `*${info.bot}*`,
+                `_${BRAND.BOT_TAGLINE}_`,
+                ``,
+                `• ${toSmallCaps('owner')} — ${BRAND.AUTHOR_STYLED}`,
+                `• ${toSmallCaps('prefix')} — \`${info.prefix}\`  |  ${toSmallCaps('mode')} — ${toSmallCaps(info.mode)}`,
+                `• ${toSmallCaps('uptime')} — ${info.uptime}  |  ${toSmallCaps('time')} — ${info.time}`,
+                ``,
+                `*${toSmallCaps('reply with a number')}*`,
+                formatVerticalNumberedCats(cats, '◦')
+            ].join('\n');
         }
     }
 ];
@@ -298,45 +218,232 @@ const menuStyles = [
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
 function buildCategorySections(prefix) {
-    const entries = Array.from(commandHandler.categories.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+    const entries = getSortedCategories();
     const sections = [];
     for (let i = 0; i < entries.length; i += 10) {
         const chunk = entries.slice(i, i + 10);
         sections.push({
-            title: i === 0 ? 'Categories' : `More Categories (${Math.floor(i / 10) + 1})`,
-            rows: chunk.map(([cat, cmds]) => ({
+            title: i === 0 ? 'Menu Sections' : 'More Sections',
+            rows: chunk.map((cat) => ({
                 id: `${prefix}menu ${cat}`,
-                title: `${getCatEmoji(cat)} ${cat.toUpperCase()}`,
-                description: `${cmds.length} commands • tap to view`
+                title: `${getCatEmoji(cat)} ${toSmallCaps(cat)}`,
+                description: `Tap to open ${cat}`
             }))
         });
     }
     return sections;
 }
 
+function buildFullCommandList(prefix, info) {
+    const lines = [
+        `*${info.bot}* — _${toSmallCaps('all commands')}_`,
+        `> ${info.user} • \`${info.prefix}\` • ${toSmallCaps(info.mode)} • ${info.uptime}`,
+        ``
+    ];
+    for (const cat of getSortedCategories()) {
+        const cmds = commandHandler.getCommandsByCategory(cat);
+        lines.push(`*${getCatEmoji(cat)} ${toSmallCaps(cat)}*`);
+        lines.push(`> ${cmds.map((c) => `${prefix}${c}`).join('  •  ')}`);
+        lines.push(``);
+    }
+    lines.push(`> _${toSmallCaps('reply')} *0* ${toSmallCaps('for menu')}_`);
+    lines.push(``);
+    lines.push(buildWatermarkBlock());
+    return lines.join('\n');
+}
+
+async function sendCategoryView(sock, chatId, message, catName, prefix, thumb) {
+    const cmds = commandHandler.getCommandsByCategory(catName);
+    const emoji = getCatEmoji(catName);
+    const body = [
+        `*${emoji} ${toSmallCaps(catName)}*`,
+        `───────────────`,
+        ...cmds.map((c) => `> ${commandHandler.disabledCommands.has(c.toLowerCase()) ? '○' : '•'} ${prefix}${c}`),
+        ``,
+        `> _${toSmallCaps('reply')} *0* ${toSmallCaps('to go back to menu')}_`,
+        ``,
+        buildWatermarkBlock()
+    ].join('\n');
+
+    const sent = await sendQuickReplyButtons(
+        sock,
+        chatId,
+        {
+            title: `${emoji} ${toSmallCaps(catName)}`,
+            body,
+            footer: BRAND.FOOTER,
+            image: thumb || undefined,
+            buttons: [
+                { id: `${prefix}menu`, text: '↩️ Menu' },
+                { id: `${prefix}menu list`, text: '📂 Categories' },
+                { id: `${prefix}bmenu`, text: '🎛️ Hub' }
+            ]
+        },
+        message
+    );
+    registerMenuSession(chatId, sent, { type: 'category', category: catName });
+    return sent;
+}
+
+async function sendMainMenu(sock, chatId, message, info, prefix, thumb, selectedStyle = null) {
+    const cats = getSortedCategories();
+    const style = selectedStyle || pick(menuStyles);
+    const text = `${style.render({ info, cats, prefix })}\n\n${buildWatermarkBlock()}`;
+
+    const sent = await sendQuickReplyButtons(
+        sock,
+        chatId,
+        {
+            title: BRAND.BOT_NAME_STYLED,
+            subtitle: toSmallCaps(style.name),
+            body: text,
+            footer: BRAND.FOOTER,
+            image: thumb || undefined,
+            buttons: [
+                { id: `${prefix}menu list`, text: '📂 Categories' },
+                { id: `${prefix}menu style`, text: '🎨 Themes' },
+                { id: `${prefix}bmenu`, text: '🎛️ Hub' },
+                { id: `${prefix}alive`, text: '💓 Alive' }
+            ]
+        },
+        message
+    );
+    registerMenuSession(chatId, sent, { type: 'main', categories: cats });
+    return sent;
+}
+
+async function buildMenuInfo(message) {
+    const botMode = await store.getBotMode().catch(() => 'public');
+    return {
+        bot: BRAND.BOT_NAME_STYLED,
+        owner: BRAND.AUTHOR_STYLED,
+        user: message.pushName || 'User',
+        prefix: config.prefixes.join(' '),
+        version: config.version || BRAND.VERSION,
+        mode: botMode,
+        uptime: formatUptime(),
+        time: formatTime()
+    };
+}
+
+/**
+ * Handle numeric replies (0, 1, 2, ...) quoted to a bot menu, category, or theme picker message.
+ * Returns true if the message was handled as a menu reply.
+ */
+export async function handleMenuNumberReply(sock, chatId, message, messageText) {
+    if (!/^\d{1,2}$/.test(messageText)) return false;
+
+    const stanzaId = message.message?.extendedTextMessage?.contextInfo?.stanzaId;
+    if (!stanzaId) return false;
+
+    pruneMenuSessions();
+    const session = menuSessions.get(`${chatId}:${stanzaId}`);
+    if (!session) return false;
+
+    const num = parseInt(messageText, 10);
+    const prefix = config.prefixes[0] || '.';
+    const thumb = loadThumbBuffer();
+
+    if (session.type === 'main') {
+        if (num === 0) {
+            const info = await buildMenuInfo(message);
+            const sent = await sendQuickReplyButtons(
+                sock,
+                chatId,
+                {
+                    title: `${BRAND.BOT_NAME_STYLED} • ᴀʟʟ`,
+                    body: buildFullCommandList(prefix, info),
+                    footer: BRAND.FOOTER,
+                    image: thumb || undefined,
+                    buttons: [
+                        { id: `${prefix}menu`, text: '↩️ Menu' },
+                        { id: `${prefix}menu list`, text: '📂 Categories' },
+                        { id: `${prefix}bmenu`, text: '🎛️ Hub' }
+                    ]
+                },
+                message
+            );
+            registerMenuSession(chatId, sent, { type: 'category', category: 'all' });
+            return true;
+        }
+        const cats = Array.isArray(session.categories) ? session.categories : getSortedCategories();
+        const picked = cats[num - 1];
+        if (!picked || !commandHandler.categories.has(picked)) return false;
+        await sendCategoryView(sock, chatId, message, picked, prefix, thumb);
+        return true;
+    }
+
+    if (session.type === 'category') {
+        if (num === 0) {
+            const info = await buildMenuInfo(message);
+            await sendMainMenu(sock, chatId, message, info, prefix, thumb);
+            return true;
+        }
+        return false;
+    }
+
+    if (session.type === 'themes') {
+        if (num === 0) {
+            const info = await buildMenuInfo(message);
+            await sendMainMenu(sock, chatId, message, info, prefix, thumb);
+            return true;
+        }
+        const chosen = menuStyles[num - 1];
+        if (!chosen) return false;
+        const info = await buildMenuInfo(message);
+        await sendMainMenu(sock, chatId, message, info, prefix, thumb, chosen);
+        return true;
+    }
+
+    return false;
+}
+
 export default {
     command: 'menu',
     aliases: ['help', 'commands', 'h', 'list', 'allmenu'],
     category: 'general',
-    description: 'Show all commands with stylish themes and clickable buttons',
-    usage: '.menu [command | category | list | style <1-10>]',
+    description: 'Compact vertical reply-by-number menu with modern themes and interactive buttons',
+    usage: '.menu [all | list | category | command | style <1-6>]',
     async handler(sock, message, args, context) {
         const { chatId, channelInfo } = context;
         const prefix = config.prefixes[0] || '.';
         const thumb = loadThumbBuffer();
         const userName = message.pushName || 'User';
-        const botMode = await store.getBotMode().catch(() => 'public');
-        const lidStats = getMappingStats();
+        const info = await buildMenuInfo(message);
 
-        // 1. Interactive Category List picker (.menu list) — works on iOS, Android & Web
+        // .allmenu or .menu all
+        const rawText = (context.messageText || '').toLowerCase();
+        const wantsAll = args[0]?.toLowerCase() === 'all' || rawText.includes('allmenu');
+        if (wantsAll) {
+            const sent = await sendQuickReplyButtons(
+                sock,
+                chatId,
+                {
+                    title: `${BRAND.BOT_NAME_STYLED} • ᴀʟʟ`,
+                    body: buildFullCommandList(prefix, info),
+                    footer: BRAND.FOOTER,
+                    image: thumb || undefined,
+                    buttons: [
+                        { id: `${prefix}menu`, text: '↩️ Menu' },
+                        { id: `${prefix}menu list`, text: '📂 Categories' },
+                        { id: `${prefix}bmenu`, text: '🎛️ Hub' }
+                    ]
+                },
+                message
+            );
+            registerMenuSession(chatId, sent, { type: 'category', category: 'all' });
+            return sent;
+        }
+
+        // 1. Native Interactive Category List (.menu list)
         if (args[0]?.toLowerCase() === 'list') {
             return await sendListMenu(
                 sock,
                 chatId,
                 {
-                    title: `${BRAND.BOT_NAME_STYLED} • ${toSmallCaps('categories')}`,
-                    body: `✨ *Hi ${userName}!*\n${toSmallCaps('select any category below to view commands.')}\n\n📦 *${toSmallCaps('total')}:* ${commandHandler.commands.size}\n🗂️ *${toSmallCaps('categories')}:* ${commandHandler.categories.size}\n🔗 *${toSmallCaps('lid cache')}:* ${lidStats.totalMappings}\n\n${buildWatermarkBlock()}`,
-                    buttonText: 'Open Categories',
+                    title: BRAND.BOT_NAME_STYLED,
+                    body: `> ${toSmallCaps('hello')} *${userName}*\n> ${toSmallCaps('pick a section below to view commands.')}\n\n${buildWatermarkBlock()}`,
+                    buttonText: 'Open Menu',
                     footer: BRAND.FOOTER,
                     sections: buildCategorySections(prefix)
                 },
@@ -344,68 +451,41 @@ export default {
             );
         }
 
-        // 2. Explicit theme selection (.menu style <1-10>)
+        // 2. Theme picker (.menu style <1-6>)
         let selectedStyle = null;
-        if (args[0]?.toLowerCase() === 'style' && args[1]) {
+        if (args[0]?.toLowerCase() === 'style') {
             const idx = parseInt(args[1], 10);
             if (!isNaN(idx) && idx >= 1 && idx <= menuStyles.length) {
                 selectedStyle = menuStyles[idx - 1];
             } else {
-                const list = menuStyles.map((s, i) => `• *${i + 1}.* ${s.name}`).join('\n');
-                return await sendQuickReplyButtons(
+                const list = menuStyles.map((s, i) => `> *${i + 1}.* ${toSmallCaps(s.name)}`).join('\n');
+                const sent = await sendQuickReplyButtons(
                     sock,
                     chatId,
                     {
-                        title: 'Menu Themes',
-                        body: `🎨 *Available Menu Styles (1–${menuStyles.length})*\n\n${list}\n\n_Usage:_ \`${prefix}menu style 8\``,
-                        footer: config.botName,
+                        title: `${BRAND.BOT_NAME_STYLED} • ${toSmallCaps('themes')}`,
+                        body: `*${toSmallCaps('reply with a theme number')}*\n\n${list}\n> *0.* ↩️ ${toSmallCaps('back to menu')}\n\n${buildWatermarkBlock()}`,
+                        footer: BRAND.FOOTER,
                         buttons: [
-                            { id: `${prefix}menu style 8`, text: 'Cyber Matrix' },
-                            { id: `${prefix}menu style 9`, text: 'Crystal Glass' },
-                            { id: `${prefix}menu style 10`, text: 'Royal Luxe' }
+                            { id: `${prefix}menu style 1`, text: 'Modern Quote' },
+                            { id: `${prefix}menu style 2`, text: 'Sleek Obsidian' },
+                            { id: `${prefix}menu style 4`, text: 'Glass Minimal' }
                         ]
                     },
                     message
                 );
+                registerMenuSession(chatId, sent, { type: 'themes' });
+                return sent;
             }
         }
 
-        // 3. Command info lookup or category filter (.menu <cmd | category>)
+        // 3. Category view or command info lookup
         if (args.length && !selectedStyle) {
             const isCatPrefix = args[0].toLowerCase() === 'cat' && args[1];
             const searchTerm = (isCatPrefix ? args[1] : args[0]).toLowerCase();
 
-            // Check category match first if explicit or exact match
             if (commandHandler.categories.has(searchTerm)) {
-                const cmds = commandHandler.getCommandsByCategory(searchTerm);
-                const emoji = getCatEmoji(searchTerm);
-                let catText = `╭━━『 ${emoji} *${searchTerm.toUpperCase()}* 』━⬣\n`;
-                catText += `┃ 📊 *Commands:* ${cmds.length}\n`;
-                catText += `┃ 🔧 *Prefix:* ${prefix}\n`;
-                catText += `┣━━━━━━━━━━━━━━⬣\n`;
-                for (const c of cmds) {
-                    const meta = commandHandler.commands.get(c.toLowerCase());
-                    const off = commandHandler.disabledCommands.has(c.toLowerCase());
-                    catText += `┃ ${off ? '🔴' : '🟢'} *${prefix}${c}*${meta?.description ? `\n┃    _${meta.description.slice(0, 48)}_` : ''}\n`;
-                }
-                catText += `╰━━━━━━━━━━━━━━⬣\n\n${buildWatermarkBlock()}`;
-
-                return await sendQuickReplyButtons(
-                    sock,
-                    chatId,
-                    {
-                        title: `${emoji} ${searchTerm.toUpperCase()}`,
-                        body: catText,
-                        footer: BRAND.FOOTER,
-                        image: thumb || undefined,
-                        buttons: [
-                            { id: `${prefix}menu list`, text: '📂 Categories' },
-                            { id: `${prefix}menu`, text: '📜 All Menu' },
-                            { id: `${prefix}bmenu`, text: '✨ Hub' }
-                        ]
-                    },
-                    message
-                );
+                return await sendCategoryView(sock, chatId, message, searchTerm, prefix, thumb);
             }
 
             let cmd = commandHandler.commands.get(searchTerm);
@@ -417,24 +497,23 @@ export default {
                 return sock.sendMessage(
                     chatId,
                     {
-                        text: `❌ Command or category "${args[0]}" not found.\n\nUse ${prefix}menu to see all commands or ${prefix}menu list for interactive categories.`,
+                        text: `❌ "${args[0]}" not found.\n\n> ${toSmallCaps('try')} \`${prefix}menu\` ${toSmallCaps('or')} \`${prefix}menu list\`\n\n${buildWatermarkBlock()}`,
                         ...channelInfo
                     },
                     { quoted: message }
                 );
             }
 
-            const cmdText = `╭━━━━━━━━━━━━━━⬣
-┃ 📌 *COMMAND INFO*
-┃
-┃ ⚡ *Command:* ${prefix}${cmd.command}
-┃ 📝 *Desc:* ${cmd.description || 'No description'}
-┃ 📖 *Usage:* ${cmd.usage || `${prefix}${cmd.command}`}
-┃ 🏷️ *Category:* ${getCatEmoji(cmd.category || 'misc')} ${cmd.category || 'misc'}
-┃ 🔖 *Aliases:* ${cmd.aliases?.length ? cmd.aliases.map((a) => prefix + a).join(', ') : 'None'}
-┃ 🛡️ *Access:* ${cmd.strictOwnerOnly ? 'Owner Only' : cmd.ownerOnly ? 'Owner/Sudo' : cmd.adminOnly ? 'Group Admin' : 'Everyone'}
-┃
-╰━━━━━━━━━━━━━━⬣`;
+            const cmdText = [
+                `*${getCatEmoji(cmd.category || 'misc')} ${prefix}${cmd.command}*`,
+                `───────────────`,
+                `> *${toSmallCaps('desc')}:* ${cmd.description || '—'}`,
+                `> *${toSmallCaps('usage')}:* \`${cmd.usage || `${prefix}${cmd.command}`}\``,
+                `> *${toSmallCaps('section')}:* ${toSmallCaps(cmd.category || 'misc')}`,
+                `> *${toSmallCaps('aliases')}:* ${cmd.aliases?.length ? cmd.aliases.map((a) => prefix + a).join(', ') : '—'}`,
+                ``,
+                buildWatermarkBlock()
+            ].join('\n');
 
             return await sendQuickReplyButtons(
                 sock,
@@ -442,56 +521,19 @@ export default {
                 {
                     title: `${prefix}${cmd.command}`,
                     body: cmdText,
-                    footer: config.botName,
+                    footer: BRAND.FOOTER,
                     image: thumb || undefined,
                     buttons: [
-                        { id: `${prefix}menu ${cmd.category || 'general'}`, text: '📂 Category' },
-                        { id: `${prefix}menu`, text: '📜 Full Menu' },
-                        { id: `${prefix}smenu`, text: '⚡ Smart Menu' }
+                        { id: `${prefix}menu ${cmd.category || 'general'}`, text: '📂 Section' },
+                        { id: `${prefix}menu`, text: '↩️ Menu' },
+                        { id: `${prefix}menu all`, text: '📜 All' }
                     ]
                 },
                 message
             );
         }
 
-        // 4. Full stylish menu (random or selected style) + clickable buttons
-        const style = selectedStyle || pick(menuStyles);
-        const text = `${style.render({
-            title: BRAND.BOT_NAME_STYLED,
-            prefix,
-            info: {
-                bot: BRAND.BOT_NAME_STYLED,
-                owner: BRAND.AUTHOR_STYLED,
-                user: userName,
-                prefix: config.prefixes.join(', '),
-                total: commandHandler.commands.size,
-                version: config.version || BRAND.VERSION,
-                mode: botMode,
-                uptime: formatUptime(),
-                ram: formatMemory(),
-                lids: lidStats.totalMappings,
-                time: formatTime()
-            },
-            categories: commandHandler.categories
-        })}\n\n${buildWatermarkBlock()}`;
-
-        await sendQuickReplyButtons(
-            sock,
-            chatId,
-            {
-                title: `${BRAND.BOT_NAME_STYLED} • ᴏғғɪᴄɪᴀʟ`,
-                subtitle: `${toSmallCaps('style')}: ${toSmallCaps(style.name)}`,
-                body: text,
-                footer: BRAND.FOOTER,
-                image: thumb || undefined,
-                buttons: [
-                    { id: `${prefix}menu list`, text: '📂 Categories' },
-                    { id: `${prefix}smenu`, text: '⚡ Smart Menu' },
-                    { id: `${prefix}bmenu`, text: '🎛️ Hub' },
-                    { id: `${prefix}alive`, text: '💓 Alive' }
-                ]
-            },
-            message
-        );
+        // 4. Default vertical reply-by-number modern menu
+        return await sendMainMenu(sock, chatId, message, info, prefix, thumb, selectedStyle);
     }
 };

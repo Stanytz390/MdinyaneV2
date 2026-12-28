@@ -8,6 +8,7 @@ import {
     syncGroupMappings
 } from '../lib/lidMapping.js';
 import { sendCTAButtons, sendQuickReplyButtons } from '../lib/interactive.js';
+import BRAND, { buildWatermarkBlock, toSmallCaps } from '../lib/core/.brandCore.js';
 
 export default {
     command: 'lidmap',
@@ -21,29 +22,30 @@ export default {
         const sub = args[0]?.toLowerCase();
 
         try {
-            // Subcommand: cache statistics
             if (sub === 'stats') {
                 const stats = getMappingStats();
-                let body = `╭━━『 *🔗 LID MAPPING STATS* 』━⬣\n`;
-                body += `┃ 📦 *Total Cached:* ${stats.totalMappings}\n`;
+                const lines = [
+                    `✦ *${BRAND.BOT_NAME_STYLED}* • _${toSmallCaps('lid stats')}_`,
+                    `───────────────`,
+                    `> 📦 *${toSmallCaps('cached')}:* ${stats.totalMappings}`
+                ];
                 if (stats.sample.length > 0) {
-                    body += `┣━━━━━━━━━━━━━━⬣\n`;
+                    lines.push('');
                     stats.sample.forEach((s, i) => {
-                        body += `┃ ${i + 1}. \`${cleanNumber(s.lid)}\` ⇄ \`${cleanNumber(s.pn)}\`\n`;
+                        lines.push(`> ${i + 1}. \`${cleanNumber(s.lid)}\` ⇄ \`${cleanNumber(s.pn)}\``);
                     });
                 } else {
-                    body += `┃ _No mappings cached yet._\n`;
-                    body += `┃ _Run ${prefix}lidmap sync in a group!_\n`;
+                    lines.push(`> _${toSmallCaps('run')} \`${prefix}lidmap sync\` ${toSmallCaps('in a group')}_`);
                 }
-                body += `╰━━━━━━━━━━━━━━⬣`;
+                lines.push('', buildWatermarkBlock());
 
                 return await sendQuickReplyButtons(
                     sock,
                     chatId,
                     {
-                        title: 'LID Mapping Cache',
-                        body,
-                        footer: config.botName,
+                        title: `${BRAND.BOT_NAME_STYLED} • ʟɪᴅ`,
+                        body: lines.join('\n'),
+                        footer: BRAND.FOOTER,
                         buttons: [
                             ...(isGroup ? [{ id: `${prefix}lidmap sync`, text: '🔄 Sync Group' }] : []),
                             { id: `${prefix}lidmap`, text: '🪪 My ID' },
@@ -54,31 +56,32 @@ export default {
                 );
             }
 
-            // Subcommand: sync all participants of current group into cache
             if (sub === 'sync') {
                 if (!isGroup) {
                     return await sock.sendMessage(
                         chatId,
-                        { text: 'ℹ️ *Use* `.lidmap sync` *inside a WhatsApp group.*' },
+                        { text: `ℹ️ *Use* \`${prefix}lidmap sync\` *inside a WhatsApp group.*` },
                         { quoted: message }
                     );
                 }
                 const res = await syncGroupMappings(sock, chatId);
                 const stats = getMappingStats();
-                const body =
-                    `╭━━『 *✅ GROUP LID SYNC* 』━⬣\n` +
-                    `┃ 👥 *Group:* ${res.subject || chatId}\n` +
-                    `┃ 👤 *Participants:* ${res.totalParticipants}\n` +
-                    `┃ 🆕 *New Mappings:* ${res.synced}\n` +
-                    `┃ 📦 *Total Cached:* ${stats.totalMappings}\n` +
-                    `╰━━━━━━━━━━━━━━⬣`;
+                const body = [
+                    `✦ *${BRAND.BOT_NAME_STYLED}* • _${toSmallCaps('lid sync')}_`,
+                    `───────────────`,
+                    `> 👥 ${res.subject || chatId}`,
+                    `> 👤 *${toSmallCaps('members')}:* ${res.totalParticipants}  •  *${toSmallCaps('new')}:* ${res.synced}`,
+                    `> 📦 *${toSmallCaps('cached')}:* ${stats.totalMappings}`,
+                    ``,
+                    buildWatermarkBlock()
+                ].join('\n');
                 return await sendQuickReplyButtons(
                     sock,
                     chatId,
                     {
-                        title: 'LID Sync Complete',
+                        title: `${BRAND.BOT_NAME_STYLED} • sʏɴᴄ`,
                         body,
-                        footer: config.botName,
+                        footer: BRAND.FOOTER,
                         buttons: [
                             { id: `${prefix}lidmap stats`, text: '📊 Stats' },
                             { id: `${prefix}lidmap`, text: '🪪 My ID' }
@@ -88,7 +91,6 @@ export default {
                 );
             }
 
-            // Determine target JID (quoted, mentioned, arg, or sender)
             const ctxInfo = message.message?.extendedTextMessage?.contextInfo;
             let target =
                 ctxInfo?.participant ||
@@ -113,22 +115,24 @@ export default {
             const displayPn = resolvedPn && !isLid(resolvedPn) ? resolvedPn : 'Not resolved yet';
             const displayLid = resolvedLid || 'Not resolved yet';
 
-            const body =
-                `╭━━『 *🪪 WHATSAPP ID / LID MAP* 』━⬣\n` +
-                `┃ 📥 *Input:* \`${normTarget}\`\n` +
-                `┃ 🏷️ *Type:* ${targetIsLid ? 'LID (Privacy ID)' : 'PN (Phone JID)'}\n` +
-                `┃ 📱 *Phone JID:* \`${displayPn}\`\n` +
-                `┃ 🔐 *LID JID:* \`${displayLid}\`\n` +
-                `┃ 💬 *Chat JID:* \`${chatId}\`\n` +
-                `╰━━━━━━━━━━━━━━⬣`;
+            const body = [
+                `✦ *${BRAND.BOT_NAME_STYLED}* • _${toSmallCaps('id resolver')}_`,
+                `───────────────`,
+                `> 🏷️ *${toSmallCaps('type')}:* ${targetIsLid ? 'LID (Privacy ID)' : 'PN (Phone JID)'}`,
+                `> 📱 *${toSmallCaps('phone')}:* \`${displayPn}\``,
+                `> 🔐 *${toSmallCaps('lid')}:* \`${displayLid}\``,
+                `> 💬 *${toSmallCaps('chat')}:* \`${chatId}\``,
+                ``,
+                buildWatermarkBlock()
+            ].join('\n');
 
             await sendCTAButtons(
                 sock,
                 chatId,
                 {
-                    title: 'LID / JID Resolver',
+                    title: `${BRAND.BOT_NAME_STYLED} • ʟɪᴅ`,
                     body,
-                    footer: `${config.botName} • Copy IDs with one tap`,
+                    footer: BRAND.FOOTER,
                     buttons: [
                         { type: 'cta_copy', text: 'Copy Phone JID', code: displayPn },
                         { type: 'cta_copy', text: 'Copy LID JID', code: displayLid },

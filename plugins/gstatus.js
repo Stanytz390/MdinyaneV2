@@ -1,4 +1,11 @@
-import { downloadContentFromMessage, wrapGroupStatusMessage } from '@whiskeysockets/baileys';
+import * as baileys from '@whiskeysockets/baileys';
+
+const downloadContentFromMessage = baileys.downloadContentFromMessage;
+const wrapGroupStatusMessage =
+    typeof baileys.wrapGroupStatusMessage === 'function'
+        ? baileys.wrapGroupStatusMessage
+        : null;
+const generateWAMessageFromContent = baileys.generateWAMessageFromContent;
 
 async function downloadMediaBuffer(mediaMsg, mediaType) {
     const stream = await downloadContentFromMessage(mediaMsg, mediaType);
@@ -40,16 +47,20 @@ export default {
                     image: buffer,
                     ...(caption ? { caption } : {})
                 };
-                const wrapped = wrapGroupStatusMessage({
-                    imageMessage: {
-                        caption: caption || '',
-                        mimetype: quoted.imageMessage.mimetype || 'image/jpeg'
+                if (wrapGroupStatusMessage) {
+                    const wrapped = wrapGroupStatusMessage({
+                        imageMessage: {
+                            caption: caption || '',
+                            mimetype: quoted.imageMessage.mimetype || 'image/jpeg'
+                        }
+                    });
+                    if (sock.relayMessage && wrapped && typeof sock.sendMessage === 'function') {
+                        await sock.sendMessage(chatId, { ...innerContent, contextInfo: { isGroupStatus: true } }, { quoted: message });
+                        return;
                     }
-                });
-                if (sock.relayMessage && wrapped && typeof sock.sendMessage === 'function') {
-                    await sock.sendMessage(chatId, { ...innerContent, contextInfo: { isGroupStatus: true } }, { quoted: message });
-                    return;
                 }
+                await sock.sendMessage(chatId, { ...innerContent, contextInfo: { isGroupStatus: true } }, { quoted: message });
+                return;
             } else if (quoted?.videoMessage) {
                 const buffer = await downloadMediaBuffer(quoted.videoMessage, 'video');
                 innerContent = {
@@ -60,16 +71,14 @@ export default {
                 return;
             }
 
-            // Text Group Status using Baileys 7.3.1 wrapGroupStatusMessage
-            const statusContent = wrapGroupStatusMessage({
-                extendedTextMessage: {
-                    text: caption,
-                    contextInfo: { isGroupStatus: true }
-                }
-            });
-
-            if (typeof sock.relayMessage === 'function') {
-                const { generateWAMessageFromContent } = await import('@whiskeysockets/baileys');
+            // Text Group Status using Baileys 7.3.1 wrapGroupStatusMessage (with fallback for older versions)
+            if (wrapGroupStatusMessage && generateWAMessageFromContent && typeof sock.relayMessage === 'function') {
+                const statusContent = wrapGroupStatusMessage({
+                    extendedTextMessage: {
+                        text: caption,
+                        contextInfo: { isGroupStatus: true }
+                    }
+                });
                 const waMsg = generateWAMessageFromContent(chatId, statusContent, {
                     userJid: sock.user?.id
                 });

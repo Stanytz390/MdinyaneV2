@@ -89,7 +89,7 @@ try {
 catch {
     owner = [];
 }
-global.botname = config.botName || "ᴍᴅɪɴʏᴀɴᴇ ᴠ2😩";
+global.botname = config.botName || BRAND.BOT_NAME_STYLED;
 global.themeemoji = "•";
 const pairingCode = !process.argv.includes("--qr-code");
 const useMobile = process.argv.includes("--mobile");

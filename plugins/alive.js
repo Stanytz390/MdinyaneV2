@@ -2,10 +2,9 @@ import os from 'os';
 import process from 'process';
 import fs from 'fs';
 import path from 'path';
-import commandHandler from '../lib/commandHandler.js';
 import { getMappingStats } from '../lib/lidMapping.js';
 import { sendQuickReplyButtons } from '../lib/interactive.js';
-import BRAND, { buildWatermarkBlock } from '../lib/core/.brandCore.js';
+import BRAND, { buildWatermarkBlock, toSmallCaps } from '../lib/core/.brandCore.js';
 
 export default {
     command: 'alive',
@@ -31,31 +30,22 @@ export default {
             if (minutes) uptimeParts.push(`${minutes}m`);
             if (seconds || uptimeParts.length === 0) uptimeParts.push(`${seconds}s`);
             const uptimeText = uptimeParts.join(' ');
-            const totalMem = (os.totalmem() / 1024 / 1024).toFixed(2);
-            const freeMem = (os.freemem() / 1024 / 1024).toFixed(2);
-            const usedMem = (Number(totalMem) - Number(freeMem)).toFixed(2);
-            const cpuLoad = os.loadavg()[0].toFixed(2);
-            const platform = os.platform();
-            const arch = os.arch();
-            const nodeVersion = process.version;
+            const totalMem = (os.totalmem() / 1024 / 1024).toFixed(0);
+            const freeMem = (os.freemem() / 1024 / 1024).toFixed(0);
+            const usedMem = (Number(totalMem) - Number(freeMem)).toFixed(0);
             const lidStats = getMappingStats();
             const thumbPath = path.join(process.cwd(), 'assets/thumb.png');
             const thumb = fs.existsSync(thumbPath) ? fs.readFileSync(thumbPath) : undefined;
 
-            const text =
-                `╭━━『 *${config.botName} IS ACTIVE!* 』━⬣\n` +
-                `┃\n` +
-                `┃ 🔖 *Version:* ${config.version}\n` +
-                `┃ ⏱️ *Uptime:* ${uptimeText}\n` +
-                `┃ 💾 *RAM Usage:* ${usedMem} MB / ${totalMem} MB\n` +
-                `┃ 📊 *CPU Load:* ${cpuLoad}\n` +
-                `┃ 📦 *Plugins:* ${commandHandler.commands.size}\n` +
-                `┃ 🔗 *LID Cached:* ${lidStats.totalMappings}\n` +
-                `┃ 💻 *Platform:* ${platform} (${arch})\n` +
-                `┃ 🟢 *Node.js:* ${nodeVersion}\n` +
-                `┃\n` +
-                `╰━━━━━━━━━━━━━━⬣\n\n` +
-                `${buildWatermarkBlock()}`;
+            const text = [
+                `✦ *${BRAND.BOT_NAME_STYLED}* • _${toSmallCaps('online')}_`,
+                `───────────────`,
+                `> ⏱️ ᴜᴘᴛɪᴍᴇ: ${uptimeText}  •  ᴠ${BRAND.VERSION}`,
+                `> 💾 ʀᴀᴍ: ${usedMem}/${totalMem} MB  •  ʟɪᴅ: ${lidStats.totalMappings}`,
+                `> 🟢 ɴᴏᴅᴇ: ${process.version}  •  ${os.platform()}`,
+                ``,
+                buildWatermarkBlock()
+            ].join('\n');
 
             await sendQuickReplyButtons(
                 sock,
@@ -76,7 +66,7 @@ export default {
             );
         } catch (error) {
             console.error('Error in alive command:', error);
-            await sock.sendMessage(chatId, { text: '✅ Bot is alive and running!' }, { quoted: message });
+            await sock.sendMessage(chatId, { text: `✅ *${BRAND.BOT_NAME_STYLED}* is alive!` }, { quoted: message });
         }
     }
 };

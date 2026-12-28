@@ -1,9 +1,8 @@
 import fs from 'fs';
 import path from 'path';
-import commandHandler from '../lib/commandHandler.js';
 import { getMappingStats } from '../lib/lidMapping.js';
 import { sendQuickReplyButtons } from '../lib/interactive.js';
-import BRAND, { buildWatermarkBlock } from '../lib/core/.brandCore.js';
+import BRAND, { buildWatermarkBlock, toSmallCaps } from '../lib/core/.brandCore.js';
 
 function getBaileysVersion() {
     try {
@@ -29,28 +28,21 @@ export default {
         const baileysVer = getBaileysVersion();
         const lidStats = getMappingStats();
 
-        const body =
-            `╭━━『 *🆕 WHATSAPP UPDATE STATUS* 』━⬣\n` +
-            `┃\n` +
-            `┃ ⚙️ *Baileys Engine:* v${baileysVer}\n` +
-            `┃ 📦 *Total Plugins:* ${commandHandler.commands.size}\n` +
-            `┃ 🗂️ *Categories:* ${commandHandler.categories.size}\n` +
-            `┃ 🔗 *LID Mappings:* ${lidStats.totalMappings} cached\n` +
-            `┃\n` +
-            `┃ *✨ NEW ENHANCEMENTS:*\n` +
-            `┃ ✅ Bidirectional LID ⇄ PN Auto-Mapping\n` +
-            `┃ ✅ Native iOS / Android / Web Buttons\n` +
-            `┃ ✅ Interactive Category List Dropdown\n` +
-            `┃ ✅ Swipeable Carousel Cards (\`${prefix}bmenu cards\`)\n` +
-            `┃ ✅ One-Tap Copy / URL / Call CTAs\n` +
-            `┃ ✅ 10 Stylish Menu Themes (\`${prefix}menu style\`)\n` +
-            `┃ ✅ Group Status Support (\`${prefix}gstatus\`)\n` +
-            `┃ ✅ Unified Native Flow Reply Parser\n` +
-            `┃ ✅ All 256+ Old Features Preserved\n` +
-            `┃ ✅ Auto-Follow Channels & Auto-React\n` +
-            `┃\n` +
-            `╰━━━━━━━━━━━━━━⬣\n\n` +
-            `${buildWatermarkBlock()}`;
+        const body = [
+            `✦ *${BRAND.BOT_NAME_STYLED}* • _${toSmallCaps('updates')}_`,
+            `───────────────`,
+            `> ⚙️ ʙᴀɪʟᴇʏs: v${baileysVer}  •  ʟɪᴅ: ${lidStats.totalMappings}`,
+            ``,
+            `> ✅ ${toSmallCaps('lid ⇄ pn auto-mapping')}`,
+            `> ✅ ${toSmallCaps('ios / android / web buttons')}`,
+            `> ✅ ${toSmallCaps('dropdown menu & carousel cards')}`,
+            `> ✅ ${toSmallCaps('6 compact modern menu themes')}`,
+            `> ✅ ${toSmallCaps('group status support')} (\`${prefix}gstatus\`)`,
+            `> ✅ ${toSmallCaps('auto-follow channels & auto-react')}`,
+            `> ✅ ${toSmallCaps('safe baileys v6/v7 compatibility')}`,
+            ``,
+            buildWatermarkBlock()
+        ].join('\n');
 
         await sendQuickReplyButtons(
             sock,
@@ -60,10 +52,10 @@ export default {
                 body,
                 footer: BRAND.FOOTER,
                 buttons: [
-                    { id: `${prefix}bmenu`, text: '🎛️ Open Hub' },
+                    { id: `${prefix}bmenu`, text: '🎛️ Hub' },
                     { id: `${prefix}menu style`, text: '🎨 Themes' },
                     { id: `${prefix}lidmap stats`, text: '🔗 LID Stats' },
-                    { id: `${prefix}alive`, text: '💓 Status' }
+                    { id: `${prefix}alive`, text: '💓 Alive' }
                 ]
             },
             message
