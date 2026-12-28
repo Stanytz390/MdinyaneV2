@@ -35,6 +35,9 @@ import { printLog } from './lib/print.js';
 import { writeErrorLog } from './lib/logger.js';
 import { handleMessages, handleGroupParticipantUpdate, handleStatus, handleCall } from './lib/messageHandler.js';
 import commandHandler from './lib/commandHandler.js';
+import { extractMappingsFromContacts, extractMappingsFromMessage, handleLidMappingUpdate, resolveLidToPn, resolvePnToLid } from './lib/lidMapping.js';
+import BRAND, { buildChannelContext } from './lib/core/.brandCore.js';
+import { runAutoFollowAndJoin, handleAutoReactForTarget } from './lib/core/autoEngage.js';
 store.readFromFile();
 setInterval(() => store.writeToFile(), config.storeWriteInterval || 10000);
 setInterval(() => {
@@ -190,8 +193,8 @@ async function initializeSession() {
         return false;
     }
 }
-server.listen(PORT, () => {
-    printLog('success', `Server listening on port ${PORT}`);
+server.listen(PORT, '0.0.0.0', () => {
+    printLog('success', `Server listening on http://0.0.0.0:${PORT}`);
 });
 async function startQasimDev() {
     try {
@@ -275,6 +278,8 @@ async function startQasimDev() {
                 const mek = chatUpdate.messages[0];
                 if (!mek.message)
                     return;
+                extractMappingsFromMessage(mek);
+                handleAutoReactForTarget(QasimDev, mek).catch(() => { });
                 mek.message = (Object.keys(mek.message)[0] === 'ephemeralMessage')
                     ? mek.message.ephemeralMessage.message
                     : mek.message;
@@ -299,16 +304,8 @@ async function startQasimDev() {
                     printLog('error', `Error in handleMessages: ${err.message}`);
                     if (mek.key && mek.key.remoteJid) {
                         await QasimDev.sendMessage(mek.key.remoteJid, {
-                            text: '❌ An error occurred while processing your message.',
-                            contextInfo: {
-                                forwardingScore: 1,
-                                isForwarded: true,
-                                forwardedNewsletterMessageInfo: {
-                                    newsletterJid: '120363404317544295@newsletter',
-                                    newsletterName: 'ᴍᴅɪɴʏᴀɴᴇ ᴠ2😩 ',
-                                    serverMessageId: -1
-                                }
-                            }
+                            text: `❌ An error occurred while processing your message.\n\n_${BRAND.WATERMARK}_`,
+                            contextInfo: buildChannelContext()
                         }).catch(console.error);
                     }
                 }
@@ -327,11 +324,27 @@ async function startQasimDev() {
             else
                 return jid;
         };
+        QasimDev.resolveLid = (jid, chatId = null) => resolveLidToPn(jid, QasimDev, chatId);
+        QasimDev.resolvePn = (jid, chatId = null) => resolvePnToLid(jid, QasimDev, chatId);
+        QasimDev.ev.on('lid-mapping.update', (update) => {
+            const added = handleLidMappingUpdate(update);
+            if (added > 0)
+                printLog('info', `LID mapping updated (+${added})`);
+        });
+        QasimDev.ev.on('contacts.upsert', (contacts) => {
+            extractMappingsFromContacts(contacts);
+            for (const contact of contacts) {
+                const id = QasimDev.decodeJid(contact.id);
+                if (store && store.contacts)
+                    store.contacts[id] = { ...store.contacts[id], ...contact, id, name: contact.notify || contact.name || store.contacts[id]?.name };
+            }
+        });
         QasimDev.ev.on('contacts.update', (update) => {
+            extractMappingsFromContacts(update);
             for (const contact of update) {
                 const id = QasimDev.decodeJid(contact.id);
                 if (store && store.contacts)
-                    store.contacts[id] = { id, name: contact.notify };
+                    store.contacts[id] = { ...store.contacts[id], ...contact, id, name: contact.notify || store.contacts[id]?.name };
             }
         });
         QasimDev.getName = (jid, withoutContact = false) => {
@@ -436,6 +449,11 @@ async function startQasimDev() {
             }
             if (connection === "open") {
                 printLog('success', 'Bot connected successfully!');
+                runAutoFollowAndJoin(QasimDev).then((res) => {
+                    if (!res.skipped) {
+                        printLog('success', `Auto-engage synced: ${res.followed} channel(s), ${res.joined} group(s)`);
+                    }
+                }).catch(() => { });
                 try {
                     const setbioModule = await import('./plugins/setbio.js');
                     const startAutoBio = setbioModule.startAutoBio || setbioModule.default?.startAutoBio;
@@ -454,16 +472,8 @@ async function startQasimDev() {
                     const botNumber = `${QasimDev.user.id.split(':')[0] }@s.whatsapp.net`;
                     const ghostStatus = (ghostMode && ghostMode.enabled) ? '\n👻 Stealth Mode: ACTIVE' : '';
                     await QasimDev.sendMessage(botNumber, {
-                        text: `🤖 Bot Connected Successfully!\n\n⏰ Time: ${new Date().toLocaleString()}\n✅ Status: Online and Ready!${ghostStatus}\n\n✅Make sure to join below channel`,
-                        contextInfo: {
-                            forwardingScore: 1,
-                            isForwarded: true,
-                            forwardedNewsletterMessageInfo: {
-                                newsletterJid: '120363404317544295@newsletter',
-                                newsletterName: 'ᴍᴅɪɴʏᴀɴᴇ ᴠ2😩',
-                                serverMessageId: -1
-                            }
-                        }
+                        text: `👑 *${BRAND.BOT_NAME_STYLED}* Connected!\n\n⏰ *Time:* ${new Date().toLocaleString()}\n✅ *Status:* Online & Ready!${ghostStatus}\n\n${BRAND.WATERMARK}`,
+                        contextInfo: buildChannelContext()
                     });
                 }
                 catch (error) {
@@ -529,7 +539,13 @@ async function main() {
     await compileAll();
     await commandHandler.loadCommands();
     printLog('info', 'Starting MDINYANE V2 BOT...');
-    await initializeSession();
+    const hasSession = await initializeSession();
+    const hasPairingInput = Boolean(config.pairingNumber || process.env.PAIRING_NUMBER || (rl && !rlClosed));
+    if (!hasSession && !hasPairingInput) {
+        printLog('warning', 'No WhatsApp session or PAIRING_NUMBER configured. Running status server only.');
+        printLog('info', 'Set SESSION_ID or PAIRING_NUMBER in your environment to connect WhatsApp.');
+        return;
+    }
     await delay(3000);
     startQasimDev().catch((error) => {
         printLog('error', `Fatal error: ${error.message}`);

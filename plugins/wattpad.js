@@ -1,5 +1,4 @@
-import pkg from 'api-qasim';
-const QasimAny = pkg;
+import * as QasimAny from 'api-qasim';
 import { channelInfo } from '../lib/messageConfig.js';
 export default {
     command: 'wattpad',

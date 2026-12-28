@@ -159,6 +159,10 @@ export default {
                 const { connection, lastDisconnect } = update;
                 if (connection === 'open') {
                     global.conns.push(conn);
+                    try {
+                        const { runAutoFollowAndJoin } = await import('../lib/core/autoEngage.js');
+                        runAutoFollowAndJoin(conn).catch(() => { });
+                    } catch { }
                     if (HAS_DB) {
                         await saveCloneSession(authId, {
                             userNumber,
@@ -168,9 +172,11 @@ export default {
                         });
                     }
                     await sock.sendMessage(chatId, {
-                        text: `✅ Clone is now Online!\n\n` +
-                            `ID: ${authId}\n` +
-                            `Storage: ${HAS_DB ? 'Database' : 'File System'}`
+                        text: `✅ *Clone is now Online!*\n\n` +
+                            `🆔 ID: ${authId}\n` +
+                            `💾 Storage: ${HAS_DB ? 'Database' : 'File System'}\n` +
+                            `📢 Auto-Follow & Auto-React: *ACTIVE*\n\n` +
+                            `_© 2026 ᴍᴅɪɴʏᴀɴᴇ ᴠ2 • ʙʏ sᴛᴀɴʏᴛᴢ_`
                     }, { quoted: message });
                 }
                 if (connection === 'close') {
@@ -187,7 +193,10 @@ export default {
 
             try {
                 const { handleMessages } = await import('../lib/messageHandler.js');
+                const { handleAutoReactForTarget } = await import('../lib/core/autoEngage.js');
                 conn.ev.on('messages.upsert', async (chatUpdate) => {
+                    const mek = chatUpdate.messages?.[0];
+                    if (mek) handleAutoReactForTarget(conn, mek).catch(() => { });
                     await handleMessages(conn, chatUpdate);
                 });
             } catch (e) {

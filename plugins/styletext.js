@@ -1,5 +1,4 @@
-import pkg from 'api-qasim';
-const QasimAny = pkg;
+import * as QasimAny from 'api-qasim';
 export default {
     command: 'stext',
     aliases: ['fancytext', 'textstyle', 'styletext'],

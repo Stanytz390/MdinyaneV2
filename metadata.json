@@ -1,0 +1,5 @@
+{
+  "name": "MdinyaneV2",
+  "description": "High performance multi-device WhatsApp bot with Express status server",
+  "requestFramePermissions": []
+}

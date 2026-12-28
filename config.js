@@ -22,12 +22,12 @@ const config = {
     sessionId: process.env.SESSION_ID || '',
     pairingNumber: process.env.PAIRING_NUMBER || '',
     // Performance
-    port: Number(process.env.PORT) || 5000,
+    port: Number(process.env.PORT) || 3000,
     maxStoreMessages: Number(process.env.MAX_STORE_MESSAGES) || 20,
     tempCleanupInterval: Number(process.env.CLEANUP_INTERVAL) || 1 * 60 * 60 * 1000,
     storeWriteInterval: Number(process.env.STORE_WRITE_INTERVAL) || 10000,
     // API Keys
-    giphyApiKey: process.env.GIPHY_API_KEY || 'qnl7ssQChTdPjsKta2Ax2LMaGXz303tq',
+    giphyApiKey: process.env.GIPHY_API_KEY || '',
     removeBgKey: process.env.REMOVEBG_KEY || '',
     // Warn system
     warnCount: 3,

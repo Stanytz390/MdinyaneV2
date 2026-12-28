@@ -4,6 +4,7 @@ import axios from 'axios';
 let cachedQuotes = [];
 let lastFetchTime = 0;
 const CACHE_DURATION = 60 * 60 * 1000;
+const QUOTE_URLS = [];
 async function fetchQuotes() {
     try {
         if (cachedQuotes.length > 0 && Date.now() - lastFetchTime < CACHE_DURATION) {
@@ -184,7 +185,7 @@ export default {
                     await updateAutoBio(sock);
                 }
                 return await sock.sendMessage(chatId, {
-                    text: '✅ *Bio reset to default!*\n\n*Default bio:*\n{quote}\n💎 ᴍᴅɪɴʏᴀɴᴇ ᴠ2😩
+                    text: '✅ *Bio reset to default!*\n\n*Default bio:*\n{quote}\n💎 ᴍᴅɪɴʏᴀɴᴇ ᴠ2😩'
                 }, { quoted: message });
             }
             return await sock.sendMessage(chatId, {
